@@ -62,45 +62,33 @@ def compute(created, days, today):
     end = d; n = 0
     while days.get(d.isoformat(), 0) > 0: n += 1; d -= dt.timedelta(days=1)
     if n: cur = (n, d + dt.timedelta(days=1), end)
-    return dict(total=total, since=created, current=cur, longest=longest)
+    year_total = sum(v for k, v in days.items() if k.startswith(str(today.year)))
+    return dict(total=total, since=created, current=cur, longest=longest, year=year_total, year_label=today.year)
 
 def fmt(d): return d.strftime("%b %-d") if d else ""
 def span(t): return ("%s – %s" % (fmt(t[1]), fmt(t[2]))) if t[0] else "No active streak"
 
 def card(stats, t):
-    P = PAL[t]; body = ''; cw, ch = 250, 178
-    total = "{:,}".format(stats['total']); cur, lon = stats['current'], stats['longest']
+    """Four tiles on the same grid as the 'At a glance' section: icon left of the figure, divider, label, detail."""
+    P = PAL[t]; cw, h, TS = 184, 150, 46; body = ''
+    cur, lon = stats['current'], stats['longest']
     since = dt.date.fromisoformat(stats['since'])
-    # card 1
-    g = glass(0, 0, cw, ch, P, 22, sweep=True)
-    g += squircle_icon(22, 22, 38, 'bars', P['acc'], P)
-    num, w = odo_number(total, 24, 106, 44, P['text'], 0.5); g += num
-    g += '<text x="24" y="134" font-size="13.5" font-weight="600" fill="%s">Total contributions</text>' % P['muted']
-    g += '<text x="24" y="154" font-size="11.5" fill="%s">Since %s</text>' % (P['faint'], since.strftime("%b %Y"))
-    body += fade(g, 0.1, 0, 0)
-    # card 2 (current streak, ring)
-    g = glass(0, 0, cw, ch, P, 22, sweep=True, spin=True)
-    R = 46; C = 2 * 3.14159265 * R; frac = min(1.0, cur[0] / max(lon[0], 1)) if cur[0] else 0
-    g += '<circle cx="125" cy="72" r="%d" stroke="%s" stroke-opacity="%s" stroke-width="8"/>' % (R, P['ln'], .14)
-    g += ('<circle cx="125" cy="72" r="%d" stroke="url(#ringg)" stroke-width="8" stroke-linecap="round" stroke-dasharray="0 %.1f" transform="rotate(-90 125 72)">'
-          '<animate attributeName="stroke-dasharray" from="0 %.1f" to="%.1f %.1f" dur="1.8s" begin=".5s" fill="freeze" calcMode="spline" keySplines=".16 1 .3 1" keyTimes="0;1"/></circle>'
-          ) % (R, C, C, max(frac * C, 0.1), C)
-    g += glyph('flame', 113, 36, 24, P['warn'], 1.7)
-    s = str(cur[0]); num, w = odo_number(s, 125 - (len(s) * 36 * .6) / 2, 86, 36, P['text'], 0.6); g += num
-    g += '<text x="125" y="102" text-anchor="middle" font-size="11" font-weight="600" letter-spacing="1" fill="%s">DAYS</text>' % P['faint']
-    g += '<text x="125" y="146" text-anchor="middle" font-size="13.5" font-weight="700" fill="%s">Current streak</text>' % P['text']
-    g += '<text x="125" y="164" text-anchor="middle" font-size="11.5" fill="%s">%s</text>' % (P['faint'], span(cur))
-    body += fade(g, 0.22, 270, 0)
-    # card 3
-    g = glass(0, 0, cw, ch, P, 22, sweep=True)
-    g += squircle_icon(22, 22, 38, 'trophy', P['warn'], P)
-    s = str(lon[0]); num, w = odo_number(s, 24, 106, 44, P['text'], 0.7); g += num
-    g += '<text x="%s" y="106" font-size="18" font-weight="600" fill="%s">days</text>' % (24 + w + 8, P['faint'])
-    g += '<text x="24" y="134" font-size="13.5" font-weight="600" fill="%s">Longest streak</text>' % P['muted']
-    g += '<text x="24" y="154" font-size="11.5" fill="%s">%s</text>' % (P['faint'], span(lon))
-    body += fade(g, 0.34, 540, 0)
-    defs = '<linearGradient id="ringg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="%s"/><stop offset="1" stop-color="%s"/></linearGradient>' % (P['warn'], P['acc3'])
-    return page(790, ch, P, body, defs=defs, blobs=[(120, 60, 180, 'b1', .36, 60, 30, 17), (700, 150, 200, 'b2', .34, -60, -20, 20)])
+    items = [("{:,}".format(stats['total']), "", "Total contributions", "Since %s" % since.strftime("%b %Y"), 'bars', P['c_blue']),
+             ("{:,}".format(stats['year']), "", "This year", "Public activity in %s" % stats['year_label'], 'calendar', P['c_teal']),
+             (str(cur[0]), " days", "Current streak", span(cur), 'flame', P['c_amber']),
+             (str(lon[0]), " days", "Longest streak", span(lon), 'trophy', P['c_violet'])]
+    for i, (num, suf, lab, sub, ic, col) in enumerate(items):
+        g = glass(0, 0, cw, h, P, 22, sweep=True)
+        g += squircle_icon(20, 22, TS, ic, col, P)
+        size = 40 if len(num) <= 3 else 30
+        nx = 20 + TS + 14; base = 22 + TS / 2 + size * .36
+        o, w = odo_number(num, nx, base, size, P['text'], 0.5 + i * 0.12); g += o
+        if suf: g += '<text x="%s" y="%s" font-size="15" font-weight="600" fill="%s">%s</text>' % (nx + w + 4, base, P['muted'], suf)
+        g += '<line x1="20" y1="88" x2="%d" y2="88" stroke="%s" stroke-opacity="%s"/>' % (cw - 20, P['ln'], P['lno'])
+        g += '<text x="20" y="112" font-size="13.5" font-weight="700" fill="%s">%s</text><text x="20" y="130" font-size="11.5" fill="%s">%s</text>' % (P['text'], lab, P['faint'], sub)
+        g = '<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -4;0 0" keyTimes="0;.5;1" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1" dur="%ss" begin="%ss" repeatCount="indefinite"/>%s</g>' % (4.2 + i * .7, i * .4, g)
+        body += fade(g, 0.1 + i * 0.12, i * (cw + 18), 0)
+    return page(790, h, P, body, blobs=[(150, 60, 170, 'b1', .36, 60, 30, 17), (660, 150, 190, 'b2', .34, -60, -20, 20)])
 
 def main():
     created, days, today = collect(); stats = compute(created, days, today)
