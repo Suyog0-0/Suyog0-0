@@ -68,33 +68,31 @@ def compute(created, days, today):
 def fmt(d): return d.strftime("%b %-d") if d else ""
 def span(t): return ("%s – %s" % (fmt(t[1]), fmt(t[2]))) if t[0] else "No active streak"
 
-def card(stats, t):
-    """Four tiles on the same grid as the 'At a glance' section: icon left of the figure, divider, label, detail."""
-    P = PAL[t]; cw, h, TS = 184, 150, 46; body = ''
+def stats_card(stats, t):
+    """Four flat tiles on the same grid as 'At a glance': icon left of the figure, hairline, label, detail."""
+    P = PAL[t]; cw, h, TS = 184, 140, 44; b = ''
     cur, lon = stats['current'], stats['longest']
     since = dt.date.fromisoformat(stats['since'])
-    items = [("{:,}".format(stats['total']), "", "Total contributions", "Since %s" % since.strftime("%b %Y"), 'bars', P['c_blue']),
-             ("{:,}".format(stats['year']), "", "This year", "Public activity in %s" % stats['year_label'], 'calendar', P['c_teal']),
-             (str(cur[0]), " days", "Current streak", span(cur), 'flame', P['c_amber']),
-             (str(lon[0]), " days", "Longest streak", span(lon), 'trophy', P['c_violet'])]
-    for i, (num, suf, lab, sub, ic, col) in enumerate(items):
-        g = glass(0, 0, cw, h, P, 22, sweep=True)
-        g += squircle_icon(20, 22, TS, ic, col, P)
-        size = 40 if len(num) <= 3 else 30
-        nx = 20 + TS + 14; base = 22 + TS / 2 + size * .36
-        o, w = odo_number(num, nx, base, size, P['text'], 0.5 + i * 0.12); g += o
-        if suf: g += '<text x="%s" y="%s" font-size="15" font-weight="600" fill="%s">%s</text>' % (nx + w + 4, base, P['muted'], suf)
-        g += '<line x1="20" y1="88" x2="%d" y2="88" stroke="%s" stroke-opacity="%s"/>' % (cw - 20, P['ln'], P['lno'])
-        g += '<text x="20" y="112" font-size="13.5" font-weight="700" fill="%s">%s</text><text x="20" y="130" font-size="11.5" fill="%s">%s</text>' % (P['text'], lab, P['faint'], sub)
-        g = '<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -4;0 0" keyTimes="0;.5;1" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1" dur="%ss" begin="%ss" repeatCount="indefinite"/>%s</g>' % (4.2 + i * .7, i * .4, g)
-        body += fade(g, 0.1 + i * 0.12, i * (cw + 18), 0)
-    return page(790, h, P, body, blobs=[(150, 60, 170, 'b1', .36, 60, 30, 17), (660, 150, 190, 'b2', .34, -60, -20, 20)])
+    items = [("{:,}".format(stats['total']), "", "Total contributions", "Since %s" % since.strftime("%b %Y"), 'bars'),
+             ("{:,}".format(stats['year']), "", "This year", "Public activity in %s" % stats['year_label'], 'calendar'),
+             (str(cur[0]), "days", "Current streak", span(cur), 'flame'),
+             (str(lon[0]), "days", "Longest streak", span(lon), 'trophy')]
+    for i, (num, suf, lab, sub, ic) in enumerate(items):
+        size = 34 if len(num) <= 3 else 28
+        g = card(0, 0, cw, h, P, 16) + tile(20, 20, TS, ic, P)
+        nx = 20 + TS + 14; base = 20 + TS / 2 + size * .36
+        g += '<text x="%s" y="%s" font-size="%s" font-weight="700" letter-spacing="-1" fill="%s">%s</text>' % (nx, base, size, P['text'], num)
+        if suf: g += '<text x="%s" y="%s" font-size="15" font-weight="500" fill="%s">%s</text>' % (nx + tw(num, size, True) + 5, base, P['muted'], suf)
+        g += hline(20, cw - 20, 82, P)
+        g += '<text x="20" y="104" font-size="13.5" font-weight="600" fill="%s">%s</text><text x="20" y="122" font-size="12" fill="%s">%s</text>' % (P['text'], lab, P['muted'], sub)
+        b += fade(g, 0.05 + i * 0.07, i * (cw + 18), 0)
+    return page(790, h, P, b)
 
 def main():
     created, days, today = collect(); stats = compute(created, days, today)
     os.makedirs(OUTDIR, exist_ok=True)
     for t in ("dark", "light"):
-        open(os.path.join(OUTDIR, "streak-%s.svg" % t), "w", encoding="utf-8").write(card(stats, t))
+        open(os.path.join(OUTDIR, "streak-%s.svg" % t), "w", encoding="utf-8").write(stats_card(stats, t))
     print(json.dumps({k: (v if not isinstance(v, tuple) else [str(x) for x in v]) for k, v in stats.items()}))
 
 if __name__ == "__main__":
