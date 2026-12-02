@@ -10,10 +10,12 @@ MONO = "'SF Mono','JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,mo
 PAL = {
  'dark':  dict(canvas='#0D1117', surface='#161B22', surface2='#1C2128', border='#30363D', border2='#262C34',
                text='#E6EDF3', text2='#9DA7B3', muted='#8B949E', accent='#58A6FF', accent_op=.13, btn='#1F6FEB',
-               success='#3FB950', gold='#D4A72C', icon='#A8B3C0', logo='#B6C0CC'),
+               success='#3FB950', gold='#D4A72C', icon='#A8B3C0', logo='#B6C0CC',
+               hue_blue='#6CB0FF', hue_teal='#4CC2B5', hue_green='#5FBF7A', hue_amber='#E0A93B', hue_violet='#A494F5', hue_rose='#EE7FA0'),
  'light': dict(canvas='#FFFFFF', surface='#F6F8FA', surface2='#FFFFFF', border='#D0D7DE', border2='#E3E8ED',
                text='#1F2328', text2='#59636E', muted='#636C76', accent='#0969DA', accent_op=.09, btn='#0969DA',
-               success='#1A7F37', gold='#9A6700', icon='#57606A', logo='#424A53'),
+               success='#1A7F37', gold='#9A6700', icon='#57606A', logo='#424A53',
+               hue_blue='#0B62C8', hue_teal='#0A7A71', hue_green='#1A7F3C', hue_amber='#946200', hue_violet='#6A4FD6', hue_rose='#BC3A63'),
 }
 
 def esc(s): return html.escape(str(s), quote=True)
@@ -27,7 +29,9 @@ def uid():
 CSS = ("text{font-family:%s}.m{font-family:%s}"
        "@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}"
        ".in{opacity:0;animation:in .6s ease-out forwards}"
-       "@media (prefers-reduced-motion:reduce){.in{animation:none;opacity:1}}") % (SANS, MONO)
+       "@keyframes draw{to{stroke-dashoffset:0}}.draw{animation:draw 1.2s ease-out .15s forwards}"
+       "@keyframes ring{0%%{transform:scale(1);opacity:.45}70%%,100%%{transform:scale(2.6);opacity:0}}.ring{transform-box:fill-box;transform-origin:center;animation:ring 4.5s ease-out infinite}"
+       "@media (prefers-reduced-motion:reduce){.in{animation:none;opacity:1}.draw{animation:none;stroke-dashoffset:0!important}.ring{animation:none;opacity:0}}") % (SANS, MONO)
 
 def svg(w, h, body, defs=''):
     return ('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" fill="none"><style>%s</style><defs>%s</defs>%s</svg>') % (w, h, w, h, CSS, defs, body)
@@ -57,11 +61,13 @@ def glyph(name, x, y, size, color):
     inner = PH[GLYPH_MAP.get(name, name)].replace('opacity="0.2"', 'opacity="0.3"')
     return '<svg x="%s" y="%s" width="%s" height="%s" viewBox="0 0 256 256" fill="%s">%s</svg>' % (x, y, size, size, color, inner)
 
-def tile(x, y, size, name, P, accent=False):
-    """Neutral icon tile (one icon colour for everything); `accent` is reserved for the single most important item in a group."""
-    r = size * .28; c = P['accent'] if accent else P['icon']
-    g = '<rect x="%s" y="%s" width="%s" height="%s" rx="%s" fill="%s"/>' % (x + .5, y + .5, size - 1, size - 1, r, P['accent'] if accent else P['surface2'])
-    if accent: g = '<rect x="%s" y="%s" width="%s" height="%s" rx="%s" fill="%s" fill-opacity="%s"/>' % (x + .5, y + .5, size - 1, size - 1, r, P['accent'], P['accent_op'] * 1.6)
-    g += '<rect x="%s" y="%s" width="%s" height="%s" rx="%s" stroke="%s" stroke-opacity="%s"/>' % (x + .5, y + .5, size - 1, size - 1, r, P['accent'] if accent else P['border'], .45 if accent else 1)
-    g += glyph(name, x + size * .22, y + size * .22, size * .56, c)
-    return g
+def tile(x, y, size, name, P, hue=None):
+    """Icon tile. Neutral by default; `hue` (blue/teal/green/amber/violet/rose) adds a restrained tinted treatment for items that deserve emphasis."""
+    r = size * .28
+    if hue:
+        c = P['hue_' + hue]
+        g = '<rect x="%s" y="%s" width="%s" height="%s" rx="%s" fill="%s" fill-opacity="%s"/><rect x="%s" y="%s" width="%s" height="%s" rx="%s" stroke="%s" stroke-opacity=".38"/>' % (x + .5, y + .5, size - 1, size - 1, r, c, .16 if P['canvas'] == '#0D1117' else .10, x + .5, y + .5, size - 1, size - 1, r, c)
+    else:
+        c = P['icon']
+        g = '<rect x="%s" y="%s" width="%s" height="%s" rx="%s" fill="%s" stroke="%s"/>' % (x + .5, y + .5, size - 1, size - 1, r, P['surface2'], P['border'])
+    return g + glyph(name, x + size * .22, y + size * .22, size * .56, c)

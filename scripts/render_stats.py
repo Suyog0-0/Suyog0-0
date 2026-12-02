@@ -75,11 +75,12 @@ def stats_card(stats, t):
     since = dt.date.fromisoformat(stats['since'])
     items = [("{:,}".format(stats['total']), "", "Total contributions", "Since %s" % since.strftime("%b %Y"), 'bars'),
              ("{:,}".format(stats['year']), "", "This year", "Public activity in %s" % stats['year_label'], 'calendar'),
-             (str(cur[0]), "days", "Current streak", span(cur), 'flame'),
-             (str(lon[0]), "days", "Longest streak", span(lon), 'trophy')]
+             (str(cur[0]), "day" if cur[0] == 1 else "days", "Current streak", span(cur), 'flame'),
+             (str(lon[0]), "day" if lon[0] == 1 else "days", "Longest streak", span(lon), 'trophy')]
+    hues = ['blue', 'teal', 'amber', 'violet']
     for i, (num, suf, lab, sub, ic) in enumerate(items):
         size = 34 if len(num) <= 3 else 28
-        g = card(0, 0, cw, h, P, 16) + tile(20, 20, TS, ic, P)
+        g = card(0, 0, cw, h, P, 16) + tile(20, 20, TS, ic, P, hues[i])
         nx = 20 + TS + 14; base = 20 + TS / 2 + size * .36
         g += '<text x="%s" y="%s" font-size="%s" font-weight="700" letter-spacing="-1" fill="%s">%s</text>' % (nx, base, size, P['text'], num)
         if suf: g += '<text x="%s" y="%s" font-size="15" font-weight="500" fill="%s">%s</text>' % (nx + tw(num, size, True) + 5, base, P['muted'], suf)
