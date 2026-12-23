@@ -2,7 +2,7 @@
 """Fetch public GitHub contribution data and render the stats cards (dark + light, wide + narrow SVG)."""
 import os, re, sys, json, datetime as dt, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from glasskit import *
+from render_readme import G, R, T, save
 
 USER = os.environ.get("GH_USER", "Suyog0-0")
 OUTDIR = os.environ.get("STATS_OUT", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "stats"))
@@ -68,34 +68,29 @@ def compute(created, days, today):
 def fmt(d): return d.strftime("%b %-d") if d else ""
 def span(t): return ("%s – %s" % (fmt(t[1]), fmt(t[2]))) if t[0] else "No active streak"
 
-def stats_card(stats, t, cols=4):
-    """Four flat tiles: icon left of the figure, hairline, label, detail. cols=2 is the phone layout."""
-    P = PAL[t]; cw, h, TS = 184, 140, 44; b = ''
-    cur, lon = stats['current'], stats['longest']
-    since = dt.date.fromisoformat(stats['since'])
-    items = [("{:,}".format(stats['total']), "", "Total contributions", "Since %s" % since.strftime("%b %Y"), 'bars'),
-             ("{:,}".format(stats['year']), "", "This year", "Public, in %s" % stats['year_label'], 'calendar'),
-             (str(cur[0]), "day" if cur[0] == 1 else "days", "Current streak", span(cur), 'flame'),
-             (str(lon[0]), "day" if lon[0] == 1 else "days", "Longest streak", span(lon), 'trophy')]
-    hues = ['blue', 'teal', 'amber', 'violet']
-    for i, (num, suf, lab, sub, ic) in enumerate(items):
-        size = 34 if len(num) <= 3 else 28
-        g = card(0, 0, cw, h, P, 16) + tile(20, 20, TS, ic, P, hues[i])
-        nx = 20 + TS + 14; base = 20 + TS / 2 + size * .36
-        g += '<text x="%s" y="%s" font-size="%s" font-weight="800" letter-spacing="-1" fill="%s">%s</text>' % (nx, base, size, P['text'], num)
-        if suf: g += '<text x="%s" y="%s" font-size="15" font-weight="500" fill="%s">%s</text>' % (nx + tw(num, size, True) - 1, base, P['muted'], suf)
-        g += hline(20, cw - 20, 82, P)
-        g += '<text x="20" y="104" font-size="14.5" font-weight="600" fill="%s">%s</text><text x="20" y="122" font-size="14" font-weight="600" fill="%s">%s</text>' % (P['text'], lab, P['muted'], sub)
-        b += fade(g, 0.05 + i * 0.07, i % cols * (cw + 18), i // cols * (h + 18))
-    rows = 4 // cols
-    return page(cols * (cw + 18) - 18, rows * (h + 18) - 18, P, b, 1)
+def meters(stats, night, cols=4):
+    """Counters: one enamel plate per figure, digits on rollers. cols=2 is the phone layout."""
+    face, rim, ink, soft = ('#241A12', '#5A3D29', '#F6EEDB', '#CDBFA2') if night else ('#F5E9CC', '#C9AE7C', '#23170F', '#5B4636')
+    cur, lon = stats['current'], stats['longest']; days = lambda n: 'day' if n == 1 else 'days'
+    items = (("{:,}".format(stats['total']), '', 'Total contributions', 'Since %s' % dt.date.fromisoformat(stats['since']).strftime('%b %Y')),
+             ("{:,}".format(stats['year']), '', 'This year', 'Public, in %s' % stats['year_label']),
+             (str(cur[0]), days(cur[0]), 'Current streak', span(cur)), (str(lon[0]), days(lon[0]), 'Longest streak', span(lon)))
+    b = ''
+    for i, (num, unit, label, detail) in enumerate(items):
+        g = R(1, 1, 196, 138, face, 12, 'stroke="%s" stroke-width="2"' % rim) + ''.join('<circle cx="%s" cy="%s" r="2.5" fill="%s"/>' % (x, y, rim) for x in (11, 187) for y in (11, 129)); x = 20
+        for ch in num:
+            if ch == ',': g += T(x - 2, 58, 26, ',', ink, 'm'); x += 11; continue
+            g += R(x, 24, 28, 42, '#120C08', 3, 'stroke="%s"' % ('#8A6A4C' if night else '#120C08')) + R(x, 24, 28, 9, '#fff', 3, 'opacity=".12"') + T(x + 14, 55, 29, ch, '#FFF6E2', 'm', 'middle') + R(x, 44.5, 28, 1, '#000', 0, 'opacity=".45"'); x += 31
+        g += T(x + 5, 58, 17, unit, soft, 's') if unit else ''
+        b += G(i % cols * 216, i // cols * 154, g + T(20, 95, 17, label, ink, 's') + T(20, 118, 15, detail, soft, 's'))
+    return cols * 216 - 18, 4 // cols * 154 - 14, b
 
 def main():
     created, days, today = collect(); stats = compute(created, days, today)
     os.makedirs(OUTDIR, exist_ok=True)
-    for t in ("dark", "light"):
-        open(os.path.join(OUTDIR, "streak-%s.svg" % t), "w", encoding="utf-8").write(stats_card(stats, t))
-        open(os.path.join(OUTDIR, "streak-%s-m.svg" % t), "w", encoding="utf-8").write(stats_card(stats, t, 2))
+    for th in ('dark', 'light'):
+        for sfx, cols in (('', 4), ('-m', 2)):
+            w, h, b = meters(stats, th == 'dark', cols); save('streak-%s%s' % (th, sfx), w, h, b, 'GitHub contribution totals and streaks', 0, out=OUTDIR)
     print(json.dumps({k: (v if not isinstance(v, tuple) else [str(x) for x in v]) for k, v in stats.items()}))
 
 if __name__ == "__main__":
