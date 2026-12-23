@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fetch public GitHub contribution data and render glass streak cards (dark + light SVG)."""
+"""Fetch public GitHub contribution data and render the stats cards (dark + light, wide + narrow SVG)."""
 import os, re, sys, json, datetime as dt, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from glasskit import *
@@ -68,13 +68,13 @@ def compute(created, days, today):
 def fmt(d): return d.strftime("%b %-d") if d else ""
 def span(t): return ("%s – %s" % (fmt(t[1]), fmt(t[2]))) if t[0] else "No active streak"
 
-def stats_card(stats, t):
-    """Four flat tiles on the same grid as 'At a glance': icon left of the figure, hairline, label, detail."""
+def stats_card(stats, t, cols=4):
+    """Four flat tiles: icon left of the figure, hairline, label, detail. cols=2 is the phone layout."""
     P = PAL[t]; cw, h, TS = 184, 140, 44; b = ''
     cur, lon = stats['current'], stats['longest']
     since = dt.date.fromisoformat(stats['since'])
     items = [("{:,}".format(stats['total']), "", "Total contributions", "Since %s" % since.strftime("%b %Y"), 'bars'),
-             ("{:,}".format(stats['year']), "", "This year", "Public activity in %s" % stats['year_label'], 'calendar'),
+             ("{:,}".format(stats['year']), "", "This year", "Public, in %s" % stats['year_label'], 'calendar'),
              (str(cur[0]), "day" if cur[0] == 1 else "days", "Current streak", span(cur), 'flame'),
              (str(lon[0]), "day" if lon[0] == 1 else "days", "Longest streak", span(lon), 'trophy')]
     hues = ['blue', 'teal', 'amber', 'violet']
@@ -82,18 +82,20 @@ def stats_card(stats, t):
         size = 34 if len(num) <= 3 else 28
         g = card(0, 0, cw, h, P, 16) + tile(20, 20, TS, ic, P, hues[i])
         nx = 20 + TS + 14; base = 20 + TS / 2 + size * .36
-        g += '<text x="%s" y="%s" font-size="%s" font-weight="700" letter-spacing="-1" fill="%s">%s</text>' % (nx, base, size, P['text'], num)
-        if suf: g += '<text x="%s" y="%s" font-size="15" font-weight="500" fill="%s">%s</text>' % (nx + tw(num, size, True) + 5, base, P['muted'], suf)
+        g += '<text x="%s" y="%s" font-size="%s" font-weight="800" letter-spacing="-1" fill="%s">%s</text>' % (nx, base, size, P['text'], num)
+        if suf: g += '<text x="%s" y="%s" font-size="15" font-weight="500" fill="%s">%s</text>' % (nx + tw(num, size, True) - 1, base, P['muted'], suf)
         g += hline(20, cw - 20, 82, P)
-        g += '<text x="20" y="104" font-size="13.5" font-weight="600" fill="%s">%s</text><text x="20" y="122" font-size="12" fill="%s">%s</text>' % (P['text'], lab, P['muted'], sub)
-        b += fade(g, 0.05 + i * 0.07, i * (cw + 18), 0)
-    return page(790, h, P, b)
+        g += '<text x="20" y="104" font-size="14.5" font-weight="600" fill="%s">%s</text><text x="20" y="122" font-size="14" font-weight="600" fill="%s">%s</text>' % (P['text'], lab, P['muted'], sub)
+        b += fade(g, 0.05 + i * 0.07, i % cols * (cw + 18), i // cols * (h + 18))
+    rows = 4 // cols
+    return page(cols * (cw + 18) - 18, rows * (h + 18) - 18, P, b, 1)
 
 def main():
     created, days, today = collect(); stats = compute(created, days, today)
     os.makedirs(OUTDIR, exist_ok=True)
     for t in ("dark", "light"):
         open(os.path.join(OUTDIR, "streak-%s.svg" % t), "w", encoding="utf-8").write(stats_card(stats, t))
+        open(os.path.join(OUTDIR, "streak-%s-m.svg" % t), "w", encoding="utf-8").write(stats_card(stats, t, 2))
     print(json.dumps({k: (v if not isinstance(v, tuple) else [str(x) for x in v]) for k, v in stats.items()}))
 
 if __name__ == "__main__":
